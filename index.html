@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flint">
+<meta name="theme-color" content="#0d0d0d">
+<title>Flint</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: rgba(255,255,255,0.07);
+    --text: #f0ede8;
+    --muted: #5a5755;
+    --spark: #ff6b35;
+    --spark-dim: rgba(255,107,53,0.15);
+    --spark-glow: rgba(255,107,53,0.4);
+    --font-serif: 'Instrument Serif', serif;
+    --font-sans: 'DM Sans', sans-serif;
+    --safe-bottom: env(safe-area-inset-bottom, 20px);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(12px);
+  }
+
+  /* ── HOME SCREEN ── */
+  #home {
+    background: var(--bg);
+  }
+
+  .home-top {
+    padding: 56px 24px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+
+  .wordmark {
+    font-family: var(--font-serif);
+    font-size: 32px;
+    letter-spacing: -0.5px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .wordmark span {
+    color: var(--spark);
+    font-style: italic;
+  }
+
+  .spark-count {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    padding-bottom: 4px;
+  }
+
+  /* ── SPARKS LIST ── */
+  .sparks-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0 120px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 60vh;
+    gap: 12px;
+    color: var(--muted);
+    text-align: center;
+    padding: 0 40px;
+  }
+
+  .empty-icon {
+    font-size: 40px;
+    opacity: 0.4;
+    animation: flicker 3s ease-in-out infinite;
+  }
+
+  .empty-title {
+    font-family: var(--font-serif);
+    font-size: 20px;
+    color: var(--text);
+    opacity: 0.4;
+  }
+
+  .empty-sub {
+    font-size: 13px;
+    line-height: 1.5;
+    opacity: 0.6;
+  }
+
+  .spark-item {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: start;
+    cursor: pointer;
+    transition: background 0.15s;
+    animation: slideIn 0.3s ease both;
+  }
+  .spark-item:active { background: var(--surface); }
+  .spark-item:first-child { border-top: 1px solid var(--border); }
+
+  .spark-text {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .spark-text.url-type {
+    color: #6ab4f0;
+    font-size: 13px;
+    text-decoration: underline;
+    text-decoration-color: rgba(106,180,240,0.3);
+  }
+
+  .spark-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .spark-time {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .spark-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: var(--spark-dim);
+    color: var(--spark);
+  }
+
+  /* ── CAPTURE BUTTON ── */
+  .capture-btn {
+    position: fixed;
+    bottom: calc(24px + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 48px);
+    max-width: 400px;
+    height: 58px;
+    background: var(--spark);
+    border: none;
+    border-radius: 16px;
+    color: #0d0d0d;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 0 30px var(--spark-glow), 0 4px 20px rgba(0,0,0,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+    z-index: 10;
+  }
+  .capture-btn:active {
+    transform: translateX(-50%) scale(0.97);
+    box-shadow: 0 0 15px var(--spark-glow), 0 2px 10px rgba(0,0,0,0.4);
+  }
+
+  /* ── CAPTURE SCREEN ── */
+  #capture {
+    background: var(--bg);
+    padding: 0;
+  }
+
+  .capture-header {
+    padding: 56px 20px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .capture-title {
+    font-family: var(--font-serif);
+    font-size: 22px;
+    font-style: italic;
+    color: var(--text);
+  }
+
+  .btn-cancel {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  .btn-cancel:active { color: var(--text); }
+
+  .capture-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    gap: 16px;
+    overflow-y: auto;
+  }
+
+  .textarea-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 200px;
+  }
+
+  #spark-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.6;
+    resize: none;
+    outline: none;
+    min-height: 180px;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  #spark-input:focus {
+    border-color: rgba(255,107,53,0.4);
+  }
+  #spark-input::placeholder { color: var(--muted); }
+
+  .char-count {
+    text-align: right;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 0.04em;
+  }
+
+  /* Tag pills */
+  .tag-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tag-pill {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.04em;
+  }
+  .tag-pill.active {
+    background: var(--spark-dim);
+    border-color: var(--spark);
+    color: var(--spark);
+  }
+  .tag-pill:active { transform: scale(0.96); }
+
+  .save-btn {
+    width: 100%;
+    height: 56px;
+    background: var(--spark);
+    border: none;
+    border-radius: 14px;
+    color: #0d0d0d;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-bottom: calc(8px + var(--safe-bottom));
+    transition: transform 0.15s, opacity 0.15s;
+    flex-shrink: 0;
+  }
+  .save-btn:active { transform: scale(0.98); opacity: 0.9; }
+  .save-btn:disabled { opacity: 0.3; }
+
+  /* ── DETAIL SCREEN ── */
+  #detail {
+    background: var(--bg);
+  }
+
+  .detail-header {
+    padding: 56px 20px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .btn-back {
+    background: none;
+    border: none;
+    color: var(--spark);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-delete {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px;
+  }
+  .btn-delete:active { color: #f06a6a; }
+
+  .detail-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .detail-text {
+    font-size: 18px;
+    line-height: 1.65;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .detail-text.url-type {
+    color: #6ab4f0;
+    font-size: 15px;
+    word-break: break-all;
+  }
+
+  .detail-info {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .detail-time-full {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 10px 20px;
+    font-size: 13px;
+    color: var(--text);
+    opacity: 0;
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 100;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 0.4; }
+    50%       { opacity: 0.2; }
+  }
+
+  /* Scrollbar hide */
+  ::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div class="screen" id="home">
+  <div class="home-top">
+    <div class="wordmark">Fl<span>i</span>nt</div>
+    <div class="spark-count" id="spark-count">0 sparks</div>
+  </div>
+  <div class="sparks-list" id="sparks-list">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">🔥</div>
+      <div class="empty-title">No sparks yet</div>
+      <div class="empty-sub">Hit the button below when a thought hits. Don't let it die.</div>
+    </div>
+  </div>
+  <button class="capture-btn" id="open-capture">
+    <span>⚡</span> Capture a spark
+  </button>
+</div>
+
+<!-- CAPTURE -->
+<div class="screen hidden" id="capture">
+  <div class="capture-header">
+    <div class="capture-title">New spark</div>
+    <button class="btn-cancel" id="close-capture">Cancel</button>
+  </div>
+  <div class="capture-body">
+    <div class="textarea-wrap">
+      <textarea id="spark-input" placeholder="What's the thought...?" maxlength="1000" autofocus></textarea>
+      <div class="char-count"><span id="char-num">0</span> / 1000</div>
+    </div>
+    <div class="tag-row" id="tag-row"></div>
+    <button class="save-btn" id="save-spark" disabled>Save spark</button>
+  </div>
+</div>
+
+<!-- DETAIL -->
+<div class="screen hidden" id="detail">
+  <div class="detail-header">
+    <button class="btn-back" id="back-btn">← Back</button>
+    <button class="btn-delete" id="delete-btn" title="Delete">🗑</button>
+  </div>
+  <div class="detail-body">
+    <div class="detail-text" id="detail-text"></div>
+    <div class="detail-info">
+      <span class="spark-tag" id="detail-tag"></span>
+      <span class="detail-time-full" id="detail-time"></span>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── STORAGE ── */
+const STORE_KEY = 'flint_sparks';
+
+function loadSparks() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveSparks(sparks) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(sparks));
+}
+
+/* ── STATE ── */
+let sparks = loadSparks();
+let activeTag = null;
+let currentId = null;
+
+const TAGS = ['idea', 'link', 'question', 'todo', 'random'];
+
+/* ── UTILS ── */
+function isURL(str) {
+  return /^(https?:\/\/|www\.)/i.test(str.trim());
+}
+
+function timeAgo(ts) {
+  const diff = Date.now() - ts;
+  const m = Math.floor(diff / 60000);
+  const h = Math.floor(diff / 3600000);
+  const d = Math.floor(diff / 86400000);
+  if (m < 1)  return 'just now';
+  if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`;
+  if (d < 7)  return `${d}d ago`;
+  return new Date(ts).toLocaleDateString('en-GB', { day:'numeric', month:'short' });
+}
+
+function fullTime(ts) {
+  return new Date(ts).toLocaleString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+/* ── SCREENS ── */
+function showScreen(id) {
+  ['home','capture','detail'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+/* ── RENDER HOME ── */
+function renderHome() {
+  const list = document.getElementById('sparks-list');
+  const empty = document.getElementById('empty-state');
+  const count = document.getElementById('spark-count');
+
+  count.textContent = sparks.length === 1 ? '1 spark' : `${sparks.length} sparks`;
+
+  if (sparks.length === 0) {
+    list.innerHTML = '';
+    list.appendChild(empty);
+    empty.style.display = 'flex';
+    return;
+  }
+
+  empty.style.display = 'none';
+
+  const sorted = [...sparks].sort((a,b) => b.ts - a.ts);
+  list.innerHTML = sorted.map(s => `
+    <div class="spark-item" data-id="${s.id}">
+      <div class="spark-text ${isURL(s.text) ? 'url-type' : ''}">${s.text.length > 120 ? s.text.slice(0,120)+'…' : s.text}</div>
+      <div class="spark-meta">
+        <span class="spark-time">${timeAgo(s.ts)}</span>
+        ${s.tag ? `<span class="spark-tag">${s.tag}</span>` : ''}
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.spark-item').forEach(el => {
+    el.addEventListener('click', () => openDetail(el.dataset.id));
+  });
+}
+
+/* ── DETAIL ── */
+function openDetail(id) {
+  const s = sparks.find(x => x.id === id);
+  if (!s) return;
+  currentId = id;
+  document.getElementById('detail-text').textContent = s.text;
+  document.getElementById('detail-text').className = 'detail-text' + (isURL(s.text) ? ' url-type' : '');
+  document.getElementById('detail-tag').textContent = s.tag || '';
+  document.getElementById('detail-tag').style.display = s.tag ? 'inline-block' : 'none';
+  document.getElementById('detail-time').textContent = fullTime(s.ts);
+  showScreen('detail');
+}
+
+/* ── CAPTURE ── */
+function openCapture() {
+  const input = document.getElementById('spark-input');
+  input.value = '';
+  document.getElementById('char-num').textContent = '0';
+  document.getElementById('save-spark').disabled = true;
+  activeTag = null;
+  renderTags();
+  showScreen('capture');
+  setTimeout(() => input.focus(), 300);
+}
+
+function renderTags() {
+  const row = document.getElementById('tag-row');
+  row.innerHTML = TAGS.map(t => `
+    <div class="tag-pill ${activeTag === t ? 'active' : ''}" data-tag="${t}">${t}</div>
+  `).join('');
+  row.querySelectorAll('.tag-pill').forEach(el => {
+    el.addEventListener('click', () => {
+      activeTag = activeTag === el.dataset.tag ? null : el.dataset.tag;
+      renderTags();
+    });
+  });
+}
+
+function saveSpark() {
+  const text = document.getElementById('spark-input').value.trim();
+  if (!text) return;
+
+  const tag = activeTag || (isURL(text) ? 'link' : null);
+  const spark = { id: Date.now().toString(), text, tag, ts: Date.now() };
+  sparks.push(spark);
+  saveSparks(sparks);
+  renderHome();
+  showScreen('home');
+  showToast('⚡ Spark saved');
+}
+
+/* ── DELETE ── */
+function deleteSpark() {
+  if (!currentId) return;
+  sparks = sparks.filter(s => s.id !== currentId);
+  saveSparks(sparks);
+  renderHome();
+  showScreen('home');
+  showToast('Spark deleted');
+}
+
+/* ── EVENTS ── */
+document.getElementById('open-capture').addEventListener('click', openCapture);
+document.getElementById('close-capture').addEventListener('click', () => showScreen('home'));
+document.getElementById('back-btn').addEventListener('click', () => showScreen('home'));
+document.getElementById('delete-btn').addEventListener('click', deleteSpark);
+document.getElementById('save-spark').addEventListener('click', saveSpark);
+
+document.getElementById('spark-input').addEventListener('input', function() {
+  const len = this.value.length;
+  document.getElementById('char-num').textContent = len;
+  document.getElementById('save-spark').disabled = len === 0;
+  // auto-detect URL tag
+  if (isURL(this.value) && !activeTag) {
+    activeTag = 'link';
+    renderTags();
+  }
+});
+
+// Enter to save (keyboard)
+document.getElementById('spark-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && e.metaKey) saveSpark();
+});
+
+/* ── INIT ── */
+renderTags();
+renderHome();
+</script>
+</body>
+</html>
